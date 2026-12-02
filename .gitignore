@@ -163,3 +163,10 @@ vite.config.ts.timestamp-*
 *.pdsbak.*
 *.workspace
 *.tmp
+/nbproject/private/
+
+nbproject/
+
+Last\ Loaded\ *.pdsprj
+.vscode/
+Thumbs.db
