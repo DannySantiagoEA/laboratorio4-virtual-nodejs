@@ -1,0 +1,32 @@
+{
+    "name": "laboratorio4-virtual-nodejs",
+    "version": "1.0.0",
+    "description": "Practica de Laboratorio No. 4 (Interfaces - Univalle): Laboratorio Virtual con Node.js, RS232, MySQL y WebSockets",
+    "main": "bridge-serial-db/index.js",
+    "scripts": {
+        "test:env": "node scripts/test-db-connection.js",
+        "bridge:serial": "node bridge-serial-db/index.js",
+        "bridge:web": "node bridge-db-web/index.js"
+    },
+    "keywords": [
+        "nodejs",
+        "rs232",
+        "serialport",
+        "mysql2",
+        "websockets",
+        "laboratorio-virtual",
+        "interfaces"
+    ],
+    "authors": [
+        "Danny Santiago Erazo Agredo",
+        "Brayan Alexis Gomez Castano",
+        "Santiago Gutierrez Reina"
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "dotenv": "^16.4.5",
+        "mysql2": "^3.11.0",
+        "serialport": "^12.0.0",
+        "ws": "^8.18.0"
+    }
+}
