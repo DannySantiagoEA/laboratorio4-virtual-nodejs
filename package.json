@@ -7,6 +7,7 @@
         "test:env": "node scripts/test-db-connection.js",
         "test:serial": "node scripts/test-serial-parser.js",
         "test:db-insert": "node scripts/test-db-insert.js",
+        "test:tx": "node scripts/test-serial-tx.js",
         "bridge:serial": "node bridge-serial-db/index.js",
         "bridge:web": "node bridge-db-web/index.js"
     },
