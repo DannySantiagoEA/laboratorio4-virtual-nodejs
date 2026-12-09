@@ -1,14 +1,15 @@
 /**
  * Puente 1: Node.js Serial / Database Bridge (RS232 <-> MySQL)
  * - HU-01 (Tarea #3): Conexion centralizada a MySQL via config/db.js
- * - HU-02 (Tarea #7): Apertura asincrona de COM2 y parser de tramas RS232
- * - HU-02 (Tarea #8): Insercion periodica en MySQL de 4 canales analogicos (0-3)
- *                     y 2 canales digitales (0-1) con timestamp
+ * - HU-02 (Tareas #7 y #8): Lectura RS232 e insercion periodica en MySQL
+ * - HU-03 (Tarea #14): Deteccion de cambios en salidas digitales 0/1 en MySQL
+ *                      y envio de trama RS232 [0xAA, 0x01, MASCARA, 0x55]
  */
 
 const {probarConexion, cerrarPool} = require('../config/db');
 const {SerialManager} = require('./serialManager');
 const {DbWriter} = require('./dbWriter');
+const {OutputMonitor} = require('./outputMonitor');
 
 const serialManager = new SerialManager({
     path: process.env.SERIAL_PORT || 'COM2',
@@ -18,9 +19,17 @@ const serialManager = new SerialManager({
     vRef: Number(process.env.SERIAL_VREF) || 5.0
 });
 
+const autoInitSchema = (process.env.DB_AUTO_INIT_SCHEMA || 'true').toLowerCase() !== 'false';
+
 const dbWriter = new DbWriter({
     intervalMs: Number(process.env.DB_INSERT_INTERVAL_MS) || 200,
-    autoInitSchema: (process.env.DB_AUTO_INIT_SCHEMA || 'true').toLowerCase() !== 'false'
+    autoInitSchema
+});
+
+const outputMonitor = new OutputMonitor(serialManager, {
+    pollIntervalMs: Number(process.env.DB_OUTPUT_POLL_INTERVAL_MS) || 200,
+    syncOnStart: true,
+    autoInitSchema
 });
 
 let cerrando = false;
@@ -36,20 +45,28 @@ async function apagarOrdenadamente(senal) {
 
     console.log(`\n[BRIDGE-SERIAL] Senal ${senal} recibida. Cerrando recursos...`);
 
+    await outputMonitor.detener();
     await serialManager.desconectar();
     await dbWriter.detener(true);
 
     const statsSerial = serialManager.getEstadisticasParser();
+    const statsTx = serialManager.getEstadisticasTx();
     const statsDb = dbWriter.getEstadisticas();
+    const statsOut = outputMonitor.getEstadisticas();
 
     console.log(
-            `[BRIDGE-SERIAL] Resumen RS232 -> Validas: ${statsSerial.validFrames} | ` +
+            `[BRIDGE-SERIAL] Resumen RS232 RX -> Validas: ${statsSerial.validFrames} | ` +
             `Corruptas: ${statsSerial.corruptFrames} | Ruido descartado: ${statsSerial.discardedBytes} B`
             );
     console.log(
-            `[BRIDGE-SERIAL] Resumen MySQL -> Ciclos guardados: ${statsDb.ciclosInsertados} ` +
+            `[BRIDGE-SERIAL] Resumen MySQL RX -> Ciclos guardados: ${statsDb.ciclosInsertados} ` +
             `(Analogicas: ${statsDb.filasAnalogicasInsertadas} filas, Digitales: ${statsDb.filasDigitalesInsertadas} filas) | ` +
-            `Omitidas por periodo: ${statsDb.tramasOmitidasPorPeriodo} | Errores DB: ${statsDb.erroresDb}`
+            `Errores DB: ${statsDb.erroresDb}`
+            );
+    console.log(
+            `[BRIDGE-SERIAL] Resumen RS232 TX -> Comandos enviados: ${statsTx.commandsSent} (${statsTx.bytesSent} B) | ` +
+            `Consultas DB salidas: ${statsOut.consultasEjecutadas} (sin cambio: ${statsOut.consultasSinCambio}) | ` +
+            `Errores TX: ${statsTx.txErrors}`
             );
 
     await cerrarPool();
@@ -58,7 +75,7 @@ async function apagarOrdenadamente(senal) {
 
 async function iniciarPuenteSerial() {
     console.log('===================================================================');
-    console.log('  BRIDGE 1: NODE.JS RS232 -> MYSQL (HU-02 / TAREAS #7 Y #8)        ');
+    console.log('  BRIDGE 1: NODE.JS RS232 <-> MYSQL (HU-02 + HU-03 / TAREA #14)    ');
     console.log('===================================================================');
 
     try {
@@ -68,7 +85,7 @@ async function iniciarPuenteSerial() {
                 `[BRIDGE-SERIAL] MySQL activo en ${infoDb.host}:${infoDb.port}/${infoDb.database} (${infoDb.version})`
                 );
 
-        // 2. Iniciar escritor periodico de MySQL (crea tablas si no existen)
+        // 2. Iniciar escritor periodico de telemetria hacia MySQL (RX -> DB)
         dbWriter.on('inserted', (res) => {
             const analogStr = res.analogChannels
                     .map((v, idx) => `CH${idx}=${v.toFixed(3)}V`)
@@ -88,12 +105,12 @@ async function iniciarPuenteSerial() {
         });
 
         dbWriter.on('error', (err) => {
-            console.error('[BRIDGE-SERIAL][ERROR MYSQL]', err.code || err.message);
+            console.error('[BRIDGE-SERIAL][ERROR MYSQL RX]', err.code || err.message);
         });
 
         await dbWriter.iniciar();
         console.log(
-                `[BRIDGE-SERIAL] Insercion periodica activa cada ${dbWriter.intervalMs} ms ` +
+                `[BRIDGE-SERIAL] Insercion periodica RX activa cada ${dbWriter.intervalMs} ms ` +
                 '(tablas: lecturas_analogicas, lecturas_digitales)'
                 );
 
@@ -101,9 +118,8 @@ async function iniciarPuenteSerial() {
         serialManager.on('open', (info) => {
             console.log(
                     `[BRIDGE-SERIAL] Puerto ${info.path} abierto (${info.baudRate} bps, 8-N-1) | ` +
-                    `Trama esperada: ${info.frameLength} bytes (ADC ${info.adcBits} bits)`
+                    `Trama RX: ${info.frameLength} bytes | Control TX: [0xAA, 0x01, MASK, 0x55]`
                     );
-            console.log('[BRIDGE-SERIAL] Recibiendo del microcontrolador y guardando en MySQL... (Ctrl+C para detener)\n');
         });
 
         serialManager.on('frame', (trama) => {
@@ -126,8 +142,29 @@ async function iniciarPuenteSerial() {
 
         // 4. Abrir COM2 de forma asincrona
         await serialManager.conectar();
+
+        // 5. Iniciar monitor de salidas digitales (DB -> TX RS232)
+        outputMonitor.on('dispatched', (evt) => {
+            const etiqueta = evt.motivo === 'sincronizacion_inicial' ? 'SYNC INICIAL' : 'CAMBIO DB';
+            console.log(
+                    `[TX OK #${evt.secuenciaTx} | ${etiqueta}] Salida0=${evt.salida0}, Salida1=${evt.salida1} ` +
+                    `-> Trama ${evt.tramaHex} (mascara 0b${evt.mascaraBinaria})`
+                    );
+        });
+
+        outputMonitor.on('error', (err) => {
+            console.error('[BRIDGE-SERIAL][ERROR MONITOR SALIDAS]', err.code || err.message);
+        });
+
+        await outputMonitor.iniciar();
+        console.log(
+                `[BRIDGE-SERIAL] Monitor de salidas digitales activo cada ${outputMonitor.pollIntervalMs} ms ` +
+                '(tabla: salidas_digitales)'
+                );
+        console.log('[BRIDGE-SERIAL] Puente bidireccional operativo... (Ctrl+C para detener)\n');
     } catch (error) {
         console.error('[BRIDGE-SERIAL][ERROR FATAL]', error.message);
+        await outputMonitor.detener();
         await serialManager.desconectar();
         await dbWriter.detener(false);
         await cerrarPool();
