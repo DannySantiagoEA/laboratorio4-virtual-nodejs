@@ -1,9 +1,9 @@
 /**
  * Gestor asincrono del enlace RS232 sobre COM2 con la libreria serialport.
- * - HU-02 (Tarea #7): Apertura segura (9600 bps, 8-N-1), lectura orientada a eventos
- *   e integracion con FrameParser.
- * - HU-03 (Tarea #14): Transmision encolada no bloqueante de tramas de control
- *   [0xAA, 0x01, MASCARA_LEDS, 0x55] para las salidas digitales 0 y 1.
+ * - HU-02 (Tarea #7): Apertura segura (9600 bps, 8-N-1) y parser de tramas RS232.
+ * - HU-02 (Tarea #9): Reconexion automatica exponencial y proteccion ante errores del parser.
+ * - HU-03 (Tarea #14): Cola secuencial TX no bloqueante, comando [0xAA, 0x01, MASK, 0x55]
+ *                      y compatibilidad con controladores virtuales Windows (HHD).
  */
 
 const {EventEmitter} = require('events');
@@ -17,14 +17,6 @@ const {
 } = require('./commandEncoder');
 
 class SerialManager extends EventEmitter {
-    /**
-     * @param {Object} [options]
-     * @param {string} [options.path='COM2'] Nombre del puerto serial (ej. COM2).
-     * @param {number} [options.baudRate=9600] Velocidad en baudios.
-     * @param {number} [options.adcBits=8] Resolucion ADC del microcontrolador (8 o 10).
-     * @param {number} [options.frameAnalogChannels=8] Canales ADC incluidos en la trama entrante.
-     * @param {number} [options.vRef=5.0] Voltaje de referencia del ADC.
-     */
     constructor(options = {}) {
         super();
 
@@ -43,10 +35,18 @@ class SerialManager extends EventEmitter {
 
         this.port = null;
 
-        // Cola secuencial de escritura TX para evitar solapamiento de bytes sin bloquear RX
+        // Tarea #9: estado de reconexion automatica
+        this.reconectar = options.reconectar !== false;
+        this.esperaReconexionInicialMs = Number(options.esperaReconexionMs) || 2000;
+        this.esperaReconexionMaxMs = Number(options.esperaReconexionMaxMs) || 15000;
+        this.esperaReconexionMs = this.esperaReconexionInicialMs;
+        this.temporizadorReconexion = null;
+        this.cierreManual = false;
+
+        // Tarea #14: cola secuencial de escritura TX y compatibilidad con drivers virtuales Windows
         this._writeQueue = Promise.resolve();
-        this._drainSoportado = true; // Se ajusta automaticamente si el driver virtual no soporta FlushFileBuffers
-        this.ultimoEstadoSalidas = null; // [salida0, salida1] transmitido por ultima vez
+        this._drainSoportado = true;
+        this.ultimoEstadoSalidas = null;
 
         this.statsTx = {
             commandsSent: 0,
@@ -54,25 +54,34 @@ class SerialManager extends EventEmitter {
             txErrors: 0
         };
 
-        // Reenviar eventos del parser hacia quien consuma SerialManager
         this.parser.on('frame', (trama) => this.emit('frame', trama));
         this.parser.on('invalidFrame', (detalle) => this.emit('invalidFrame', detalle));
     }
 
-    /**
-     * Lista los puertos COM disponibles actualmente en el sistema operativo.
-     */
     async listarPuertos() {
         return SerialPort.list();
     }
 
     /**
-     * Verifica que el puerto exista y lo abre de manera asincrona en modo 8-N-1.
+     * Tarea #9: intenta abrir el puerto y, si no existe aun o esta ocupado,
+     * reintenta en segundo plano con espera exponencial sin detener el proceso.
      */
+    async iniciar() {
+        this.cierreManual = false;
+        try {
+            await this.conectar();
+        } catch (error) {
+            this.emit('error', error);
+            this._programarReconexion();
+        }
+    }
+
     async conectar() {
         if (this.estaConectado()) {
             return;
         }
+
+        this.cierreManual = false;
 
         const puertos = await this.listarPuertos();
         const encontrado = puertos.some(
@@ -92,7 +101,7 @@ class SerialManager extends EventEmitter {
         this.ultimoEstadoSalidas = null;
         this._drainSoportado = true;
 
-        this.port = new SerialPort({
+        const puerto = new SerialPort({
             path: this.portPath,
             baudRate: this.baudRate,
             dataBits: this.dataBits,
@@ -101,23 +110,32 @@ class SerialManager extends EventEmitter {
             autoOpen: false
         });
 
-        // Registrar eventos antes de invocar open()
-        this.port.on('data', (chunk) => {
-            this.parser.push(chunk);
+        puerto.on('data', (chunk) => {
+            try {
+                this.parser.push(chunk);
+            } catch (error) {
+                this.parser.reset();
+                this.emit('error', new Error(`Error procesando datos seriales: ${error.message}`));
+            }
         });
 
-        this.port.on('error', (err) => {
+        puerto.on('error', (err) => {
             this.emit('error', err);
         });
 
-        this.port.on('close', () => {
+        puerto.on('close', () => {
+            if (this.port === puerto) {
+                this.port = null;
+            }
             this.emit('close', {path: this.portPath});
+            if (!this.cierreManual) {
+                this._programarReconexion();
+            }
         });
 
         await new Promise((resolve, reject) => {
-            this.port.open((err) => {
+            puerto.open((err) => {
                 if (err) {
-                    this.port = null;
                     return reject(
                             new Error(
                                     `No se pudo abrir ${this.portPath}: ${err.message}. ` +
@@ -125,11 +143,12 @@ class SerialManager extends EventEmitter {
                                     )
                             );
                 }
-
-                // Limpiar cualquier residuo en el buffer del SO al iniciar la sesion
-                this.port.flush(() => resolve());
+                puerto.flush(() => resolve());
             });
         });
+
+        this.port = puerto;
+        this.esperaReconexionMs = this.esperaReconexionInicialMs;
 
         this.emit('open', {
             path: this.portPath,
@@ -139,14 +158,28 @@ class SerialManager extends EventEmitter {
         });
     }
 
-    /**
-     * Transmite un Buffer de bytes por el puerto abierto de manera secuencial
-     * y asincrona (no bloquea la recepcion continua de tramas entrantes).
-     * Tolera drivers de puertos virtuales en Windows que no implementan FlushFileBuffers.
-     *
-     * @param {Buffer|Array<number>} bytes
-     * @returns {Promise<number>} Cantidad de bytes transmitidos
-     */
+    _programarReconexion() {
+        if (!this.reconectar || this.cierreManual || this.temporizadorReconexion) {
+            return;
+        }
+        const esperaMs = this.esperaReconexionMs;
+        this.emit('reconnecting', {path: this.portPath, esperaMs});
+
+        this.temporizadorReconexion = setTimeout(async () => {
+            this.temporizadorReconexion = null;
+            if (this.cierreManual) {
+                return;
+            }
+            try {
+                await this.conectar();
+            } catch (error) {
+                this.esperaReconexionMs = Math.min(this.esperaReconexionMaxMs, esperaMs * 2);
+                this.emit('error', error);
+                this._programarReconexion();
+            }
+        }, esperaMs);
+    }
+
     enviarBytes(bytes) {
         const payload = Buffer.isBuffer(bytes) ? Buffer.from(bytes) : Buffer.from(bytes);
 
@@ -178,7 +211,6 @@ class SerialManager extends EventEmitter {
                                     drainErr.errno === 1;
 
                             if (esFlushNoSoportado) {
-                                // Controladores virtuales en Windows (ej. HHD) no soportan FlushFileBuffers
                                 this._drainSoportado = false;
                                 return resolve();
                             }
@@ -193,23 +225,11 @@ class SerialManager extends EventEmitter {
             return payload.length;
         });
 
-        // Mantener la cola sana aunque una escritura individual falle
         this._writeQueue = tareaEscritura.catch(() => {
         });
-
         return tareaEscritura;
     }
 
-    /**
-     * Tarea #14 (HU-03): Codifica y envia por RS232 la trama de control de 4 bytes
-     * [0xAA, 0x01, MASCARA_LEDS, 0x55] cuando cambia la salida digital 0 o 1.
-     *
-     * @param {number|boolean|string} salida0 Estado de salida digital 0 (0 o 1)
-     * @param {number|boolean|string} salida1 Estado de salida digital 1 (0 o 1)
-     * @param {Object} [options]
-     * @param {boolean} [options.soloSiCambio=false] Si es true, omite el envio si el estado no cambio
-     * @returns {Promise<Object>} Resumen del comando enviado o rechazado por duplicado
-     */
     async enviarComandoSalidas(salida0, salida1, options = {}) {
         const s0 = normalizarEstadoDigital(salida0, 'salida0');
         const s1 = normalizarEstadoDigital(salida1, 'salida1');
@@ -259,10 +279,11 @@ class SerialManager extends EventEmitter {
     }
     }
 
-    /**
-     * Espera cualquier escritura pendiente y cierra el puerto serial de forma segura.
-     */
     async desconectar() {
+        this.cierreManual = true;
+        clearTimeout(this.temporizadorReconexion);
+        this.temporizadorReconexion = null;
+
         await this._writeQueue;
 
         if (!this.port) {

@@ -1,14 +1,13 @@
 /**
  * Modulo centralizado de conexion a MySQL para el Laboratorio Virtual (Lab 4).
- * Utiliza un pool de conexiones (mysql2/promise) compartido por:
- *   - Puente 1: bridge-serial-db (RS232 <-> MySQL)
- *   - Puente 2: bridge-db-web    (MySQL <-> WebSockets)
- *
- * Tarea #3 (HU-01) - Interfaces (Universidad del Valle)
+ * - HU-01 (Tarea #3): Pool de conexiones compartido (mysql2/promise).
+ * - HU-02 (Tarea #9): Consultas y transacciones con reintentos exponenciales
+ *                     ante caidas temporales o bloqueos de MySQL.
  */
 
 const path = require('path');
 const mysql = require('mysql2/promise');
+const {conReintentos} = require('./reintentos');
 
 // Carga siempre el archivo .env ubicado en la raiz del proyecto
 require('dotenv').config({path: path.resolve(__dirname, '../.env')});
@@ -32,6 +31,53 @@ const pool = mysql.createPool(dbConfig);
 async function query(sql, params = []) {
     const [rows] = await pool.execute(sql, params);
     return rows;
+}
+
+/**
+ * Ejecuta una consulta SQL parametrizada reintentando automaticamente
+ * si ocurre un fallo transitorio de conexion o deadlock.
+ */
+async function queryConReintento(sql, params = [], opcionesReintento = {}) {
+    return conReintentos(() => query(sql, params), {
+        etiqueta: 'consulta MySQL',
+        ...opcionesReintento
+    });
+}
+
+/**
+ * Ejecuta un bloque transaccional (BEGIN -> trabajo(conexion) -> COMMIT / ROLLBACK)
+ * con reintentos automaticos ante errores transitorios de MySQL (Tarea #9).
+ *
+ * @template T
+ * @param {(conexion: import('mysql2/promise').PoolConnection) => Promise<T>} trabajo
+ * @param {Object} [opcionesReintento]
+ * @returns {Promise<T>}
+ */
+async function transaccionConReintento(trabajo, opcionesReintento = {}) {
+    return conReintentos(
+            async () => {
+        const connection = await pool.getConnection();
+        try {
+            await connection.beginTransaction();
+            const resultado = await trabajo(connection);
+            await connection.commit();
+            return resultado;
+        } catch (error) {
+            try {
+                await connection.rollback();
+            } catch (_rollbackErr) {
+                // Ignorar error secundario si la conexion ya se cerro
+            }
+            throw error;
+        } finally {
+            connection.release();
+        }
+    },
+            {
+                etiqueta: 'transaccion MySQL',
+                ...opcionesReintento
+            }
+    );
 }
 
 async function probarConexion() {
@@ -79,6 +125,8 @@ module.exports = {
         database: dbConfig.database
     },
     query,
+    queryConReintento,
+    transaccionConReintento,
     probarConexion,
     cerrarPool
 };
