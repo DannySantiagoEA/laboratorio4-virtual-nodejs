@@ -1,0 +1,625 @@
+/* ==========================================================================
+   Laboratorio Virtual (Practica 4 - Interfaces 710044M, Univalle)
+   Hoja de estilos compartida por index.html y las 8 paginas de los modulos.
+   Tareas #24 y #25 (HU-05).
+
+   Tema oscuro violeta: fondo casi negro, acentos violeta/magenta, brillos
+   suaves y tarjetas con borde morado.
+
+   Sin fuentes ni librerias externas: el laboratorio debe verse igual sin
+   internet. Organizada en: variables, base, cabecera, iconos, menu,
+   plantilla de modulos (boton de retorno, estado, panel, tabla, boton) y pie.
+   ========================================================================== */
+
+/* ---------- 1. Variables ---------- */
+:root {
+    color-scheme: dark;
+
+    --fondo: #060309;
+    --tarjeta: #0e0a15;
+    --borde: #2a1f3d;
+    --borde-violeta: #4a2d78;
+    --texto: #f4effc;
+    --texto-suave: #b5a7cf;
+    --foco: #d8b4fe;
+
+    --violeta: #a855f7;
+
+    /* Estados de conexion */
+    --ok: #34d399;
+    --error: #f87171;
+    --aviso: #fbbf24;
+
+    /* Acento de cada grupo, en formato RGB para poder usar transparencias:
+       rgb(var(--acento-rgb) / 0.3) */
+    --analogico-rgb: 183 148 246;
+    --entrada-rgb: 240 135 250;
+    --salida-rgb: 147 164 255;
+
+    --radio: 1rem;
+    --radio-chico: 0.7rem;
+}
+
+/* ---------- 2. Base ---------- */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--fondo);
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--texto);
+    background:
+        radial-gradient(48rem 26rem at 88% -8%, rgba(139, 47, 247, 0.3), transparent 65%),
+        radial-gradient(36rem 22rem at -6% 4%, rgba(192, 38, 211, 0.14), transparent 65%),
+        var(--fondo);
+    background-repeat: no-repeat;
+}
+
+main {
+    flex: 1 0 auto;
+}
+
+h1,
+h2 {
+    line-height: 1.2;
+    margin: 0;
+}
+
+a:focus-visible,
+button:focus-visible {
+    outline: 3px solid var(--foco);
+    outline-offset: 2px;
+}
+
+.contenedor {
+    width: 100%;
+    max-width: 60rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+}
+
+.saltar {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    padding: 0.5rem 0.9rem;
+    background: var(--tarjeta);
+    color: var(--texto);
+    border: 1px solid var(--borde-violeta);
+    border-radius: var(--radio-chico);
+    z-index: 10;
+}
+
+.saltar:focus {
+    top: 0.5rem;
+}
+
+/* ---------- 3. Iconos (SVG en linea, ver el <symbol> de cada pagina) ---------- */
+.sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.icono {
+    width: 1em;
+    height: 1em;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Insignia circular con brillo (icono de grupo / de modulo) */
+.insignia {
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgb(var(--acento-rgb, var(--analogico-rgb)) / 0.55);
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%,
+        rgb(var(--acento-rgb, var(--analogico-rgb)) / 0.6),
+        rgb(var(--acento-rgb, var(--analogico-rgb)) / 0.16));
+    box-shadow: 0 0 20px rgb(var(--acento-rgb, var(--analogico-rgb)) / 0.35);
+    color: #ffffff;
+}
+
+.insignia .icono {
+    width: 1.4rem;
+    height: 1.4rem;
+}
+
+/* ---------- 4. Cabecera ---------- */
+.cabecera {
+    position: relative;
+    overflow: hidden;
+    padding-block: 1.5rem 2rem;
+    border-bottom: 1px solid var(--borde);
+    background: linear-gradient(120deg, rgba(91, 33, 182, 0.38), rgba(91, 33, 182, 0.05) 55%, transparent);
+}
+
+/* Destellos decorativos: solo en pantallas anchas y en el margen derecho,
+   para que nunca queden encima del texto */
+.cabecera::before {
+    content: "";
+    display: none;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        radial-gradient(circle, rgba(255, 255, 255, 0.75) 0 1px, transparent 1.6px),
+        radial-gradient(circle, rgba(255, 255, 255, 0.55) 0 1px, transparent 1.6px),
+        radial-gradient(circle, rgba(255, 255, 255, 0.7) 0 1px, transparent 1.6px),
+        radial-gradient(circle, rgba(255, 255, 255, 0.5) 0 1px, transparent 1.6px),
+        radial-gradient(circle, rgba(255, 255, 255, 0.6) 0 1px, transparent 1.6px);
+    background-size: 8px 8px;
+    background-repeat: no-repeat;
+    background-position: 93% 18%, 97% 44%, 95% 10%, 98% 66%, 91% 76%;
+}
+
+@media (min-width: 75rem) {
+    .cabecera::before {
+        display: block;
+    }
+}
+
+.cabecera > .contenedor {
+    position: relative; /* por encima de los destellos */
+}
+
+.cabecera__fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.marca {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin: 0;
+}
+
+.marca__icono {
+    width: 2.5rem;
+    height: 2.5rem;
+    display: grid;
+    place-items: center;
+    border-radius: 0.8rem;
+    background: linear-gradient(145deg, #9333ea, #5b21b6);
+    box-shadow: 0 0 24px rgba(168, 85, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+}
+
+.marca__icono .icono {
+    width: 1.4rem;
+    height: 1.4rem;
+}
+
+.cabecera__curso {
+    margin: 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--texto-suave);
+}
+
+.cabecera h1 {
+    font-size: clamp(1.9rem, 6vw, 2.8rem);
+    letter-spacing: -0.01em;
+}
+
+.cabecera__sub {
+    margin: 0.5rem 0 0;
+    max-width: 40rem;
+    color: var(--texto-suave);
+}
+
+/* ---------- 5. Estado de conexion ---------- */
+/* Uso: <p class="estado estado--ok" id="estado-conexion" role="status">
+          <span class="estado__punto"></span><span class="estado__texto">...</span></p>
+   Estados: --ok (verde), --error (rojo), --espera (ambar, pulsa), --aviso (neutro).
+   Se cambia desde js/estado.js: EstadoConexion.set('ok', 'Conectado'). */
+.estado {
+    --color: var(--texto-suave);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.25rem 0.85rem 0.25rem 0.7rem;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.04);
+    color: var(--color);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.estado__punto {
+    flex: none;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--color);
+    box-shadow: 0 0 8px var(--color);
+}
+
+.estado--ok {
+    --color: var(--ok);
+    border-color: rgb(52 211 153 / 0.45);
+    background: rgb(52 211 153 / 0.1);
+}
+
+.estado--error {
+    --color: var(--error);
+    border-color: rgb(248 113 113 / 0.45);
+    background: rgb(248 113 113 / 0.1);
+}
+
+.estado--espera {
+    --color: var(--aviso);
+    border-color: rgb(251 191 36 / 0.45);
+    background: rgb(251 191 36 / 0.1);
+}
+
+.estado--espera .estado__punto {
+    animation: pulso 1.2s ease-in-out infinite;
+}
+
+.estado--aviso {
+    --color: #d8b4fe;
+    border-color: rgb(216 180 254 / 0.4);
+    background: rgb(168 85 247 / 0.12);
+}
+
+@keyframes pulso {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+/* ---------- 6. Menu principal (index.html) ---------- */
+.intro {
+    margin: 1.75rem 0 1.25rem;
+    color: var(--texto-suave);
+    max-width: 42rem;
+}
+
+.grupos {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.1rem;
+    padding-bottom: 2.5rem;
+}
+
+@media (min-width: 48rem) {
+    .grupos {
+        grid-template-columns: repeat(3, 1fr);
+        align-items: start;
+    }
+}
+
+.grupo {
+    --acento-rgb: var(--analogico-rgb);
+    padding: 1.1rem;
+    border: 1px solid rgb(var(--acento-rgb) / 0.32);
+    border-radius: var(--radio);
+    background:
+        linear-gradient(165deg, rgb(var(--acento-rgb) / 0.16), transparent 42%),
+        var(--tarjeta);
+    box-shadow: 0 18px 40px -26px rgb(var(--acento-rgb) / 0.6);
+}
+
+.grupo--analogico { --acento-rgb: var(--analogico-rgb); }
+.grupo--entrada { --acento-rgb: var(--entrada-rgb); }
+.grupo--salida { --acento-rgb: var(--salida-rgb); }
+
+.grupo__cab {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    margin-bottom: 1rem;
+}
+
+.grupo h2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.5rem;
+    font-size: 1.1rem;
+}
+
+.etiqueta {
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background: rgb(var(--acento-rgb) / 0.16);
+    color: rgb(var(--acento-rgb));
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.grupo__desc {
+    margin: 0.3rem 0 0;
+    font-size: 0.9rem;
+    color: var(--texto-suave);
+}
+
+.grupo ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+}
+
+.enlace {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.5rem; /* objetivo tactil comodo en movil */
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-chico);
+    background: rgb(255 255 255 / 0.025);
+    color: var(--texto);
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.enlace__icono {
+    flex: none;
+    width: 2.1rem;
+    height: 2.1rem;
+    display: grid;
+    place-items: center;
+    border-radius: 0.55rem;
+    background: rgb(var(--acento-rgb) / 0.16);
+    color: rgb(var(--acento-rgb));
+}
+
+.enlace__icono .icono {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.enlace__texto {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.enlace__titulo {
+    font-weight: 600;
+}
+
+.enlace__archivo {
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.enlace__flecha {
+    width: 1.1rem;
+    height: 1.1rem;
+    color: rgb(var(--acento-rgb));
+    transition: transform 0.15s ease;
+}
+
+.enlace:hover {
+    border-color: rgb(var(--acento-rgb) / 0.7);
+    background: rgb(var(--acento-rgb) / 0.1);
+    box-shadow: 0 0 22px -8px rgb(var(--acento-rgb) / 0.6);
+}
+
+.enlace:hover .enlace__flecha {
+    transform: translateX(3px);
+}
+
+/* ---------- 7. Plantilla de los modulos (plantilla-base.html) ---------- */
+.cabecera--interna {
+    padding-block: 0.75rem;
+}
+
+.barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+/* Boton de retorno al inicio (Tarea #25) */
+.btn-inicio {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem 0.4rem 0.8rem;
+    border: 1px solid var(--borde-violeta);
+    border-radius: 999px;
+    background: rgb(168 85 247 / 0.1);
+    color: var(--texto);
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-inicio .icono {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+.btn-inicio:hover {
+    background: rgb(168 85 247 / 0.24);
+    border-color: var(--violeta);
+}
+
+.modulo {
+    padding-block: 1.75rem 2.5rem;
+}
+
+.modulo__titular {
+    --acento-rgb: var(--analogico-rgb);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+}
+
+.modulo__titular--entrada { --acento-rgb: var(--entrada-rgb); }
+.modulo__titular--salida { --acento-rgb: var(--salida-rgb); }
+
+.modulo h1 {
+    font-size: clamp(1.5rem, 4.5vw, 2rem);
+}
+
+/* En pantallas anchas la pastilla va a la derecha del titular */
+@media (min-width: 40rem) {
+    .modulo__titular .estado {
+        margin-left: auto;
+    }
+}
+
+/* Tarjeta donde va el contenido de cada modulo (grafica, tabla, boton) */
+.panel {
+    min-height: 8rem;
+    margin-top: 1.25rem;
+    padding: 1.1rem;
+    border: 1px solid var(--borde-violeta);
+    border-radius: var(--radio);
+    background:
+        linear-gradient(160deg, rgb(139 47 247 / 0.16), transparent 40%),
+        var(--tarjeta);
+    box-shadow: 0 18px 40px -28px rgb(168 85 247 / 0.7);
+}
+
+/* Tabla "Dato vs. Tiempo" para las paginas ViewChannelN / ViewDigitalN */
+.tabla-contenedor {
+    overflow-x: auto;
+    max-height: 70vh;
+    background: rgb(0 0 0 / 0.25);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-chico);
+}
+
+.tabla-datos {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.tabla-datos th,
+.tabla-datos td {
+    padding: 0.5rem 0.9rem;
+    text-align: right;
+    border-bottom: 1px solid var(--borde);
+}
+
+/* Tiempo a la izquierda, dato (numero) a la derecha */
+.tabla-datos th:first-child,
+.tabla-datos td:first-child {
+    text-align: left;
+}
+
+/* Cada fila en una sola linea; si no cabe, la tabla hace scroll horizontal */
+.tabla-datos td {
+    white-space: nowrap;
+}
+
+@media (max-width: 39.99rem) {
+    .panel {
+        padding: 0.75rem;
+    }
+
+    .tabla-datos th,
+    .tabla-datos td {
+        padding: 0.5rem 0.6rem;
+        font-size: 0.9rem;
+    }
+}
+
+.tabla-datos thead th {
+    position: sticky;
+    top: 0;
+    background: #140e1f;
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+}
+
+.tabla-datos tbody tr:hover {
+    background: rgb(168 85 247 / 0.08);
+}
+
+/* Boton de accion (por ejemplo, alternar una salida en ToggleDigitalN) */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.3rem;
+    border: 1px solid var(--violeta);
+    border-radius: 999px;
+    background: linear-gradient(145deg, #9333ea, #6d28d9);
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:hover {
+    filter: brightness(1.12);
+    box-shadow: 0 0 22px rgb(168 85 247 / 0.5);
+}
+
+.btn--apagado {
+    background: transparent;
+    border-color: var(--borde-violeta);
+    color: var(--texto-suave);
+}
+
+/* ---------- 8. Pie ---------- */
+.pie {
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--borde);
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+}
+
+.pie p {
+    margin: 0;
+}
+
+/* ---------- 9. Movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
