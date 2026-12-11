@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!--
+    PLANTILLA BASE de los modulos (Tarea #25 - HU-05).
+
+    Como usarla (para las 8 paginas de HU-04):
+      1. Copiar este archivo con el nombre exacto de la pagina:
+         ViewChannel0.html ... ViewChannel3.html, ViewDigital0.html, ViewDigital1.html,
+         ToggleDigital0.html, ToggleDigital1.html (misma carpeta public/).
+      2. Cambiar el <title> y el <h1> (marcados con "CAMBIAR").
+      3. Segun el tipo de modulo, ajustar el titular:
+           ViewChannelN   -> icono #i-onda (por defecto), sin clase extra
+           ViewDigitalN   -> icono #i-pulso,        clase modulo__titular--entrada
+           ToggleDigitalN -> icono #i-interruptor,  clase modulo__titular--salida
+      4. Poner el contenido propio de la pagina dentro del <section class="panel">,
+         donde dice "CONTENIDO DEL MODULO".
+      5. Dejar intacto el boton "Volver al inicio": ya apunta a index.html.
+
+    Estado de conexion (pastilla de arriba a la derecha del titular):
+      - Se cambia con EstadoConexion.set('ok' | 'error' | 'espera', 'texto opcional').
+      - Ejemplo con el WebSocket de HU-04 (la URL depende de como lo monte el servidor):
+
+            EstadoConexion.set('espera');
+            var ws = new WebSocket('ws://' + location.host);
+            ws.onopen  = function () { EstadoConexion.set('ok'); };
+            ws.onclose = function () { EstadoConexion.set('error'); };
+
+    La hoja css/estilos.css ya trae: la tabla "Dato vs. Tiempo" (.tabla-datos),
+    el boton de accion (.btn, .btn--apagado), el panel (.panel), la pastilla de
+    estado (.estado) y el boton de retorno (.btn-inicio).
+-->
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CAMBIAR: Canal analógico 0 | Laboratorio Virtual</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+    <!-- Iconos reutilizables (se dibujan con <use href="#id">) -->
+    <svg class="sprite" aria-hidden="true" focusable="false">
+        <symbol id="i-onda" viewBox="0 0 24 24">
+            <path d="M3 12c1.5-6 3-6 4.5 0s3 6 4.5 0 3-6 4.5 0 3 6 4.5 0"/>
+        </symbol>
+        <symbol id="i-pulso" viewBox="0 0 24 24">
+            <path d="M3 16h4V8h5v8h5V8h4"/>
+        </symbol>
+        <symbol id="i-interruptor" viewBox="0 0 24 24">
+            <rect x="2" y="7" width="20" height="10" rx="5"/>
+            <circle cx="16" cy="12" r="2.5" fill="currentColor"/>
+        </symbol>
+        <symbol id="i-flecha-izq" viewBox="0 0 24 24">
+            <path d="M15 6l-6 6 6 6"/>
+        </symbol>
+    </svg>
+
+    <header class="cabecera cabecera--interna">
+        <div class="contenedor barra">
+            <a class="btn-inicio" href="index.html"><svg class="icono" aria-hidden="true"><use href="#i-flecha-izq"/></svg> Volver al inicio</a>
+            <p class="cabecera__curso">Laboratorio Virtual · Interfaces 710044M</p>
+        </div>
+    </header>
+
+    <main class="contenedor modulo">
+        <div class="modulo__titular">
+            <span class="insignia" aria-hidden="true"><svg class="icono"><use href="#i-onda"/></svg></span>
+            <h1>CAMBIAR: Canal analógico 0</h1>
+            <p class="estado estado--error" id="estado-conexion" role="status">
+                <span class="estado__punto" aria-hidden="true"></span>
+                <span class="estado__texto">Sin conexión</span>
+            </p>
+        </div>
+
+        <section class="panel" aria-label="Contenido del módulo">
+            <!-- CONTENIDO DEL MODULO (HU-04) -->
+            <!--
+            Ejemplo de tabla "Dato vs. Tiempo" para ViewChannelN / ViewDigitalN:
+
+            <div class="tabla-contenedor">
+                <table class="tabla-datos">
+                    <thead><tr><th scope="col">Tiempo</th><th scope="col">Dato</th></tr></thead>
+                    <tbody id="cuerpo-tabla"></tbody>
+                </table>
+            </div>
+
+            Ejemplo de boton para ToggleDigitalN:
+
+            <button class="btn" type="button" id="btn-alternar">Alternar salida</button>
+            -->
+        </section>
+    </main>
+
+    <footer class="pie">
+        <div class="contenedor">
+            <p>Práctica de Laboratorio No. 4 · Escuela de Ingeniería Eléctrica y Electrónica · Universidad del Valle</p>
+        </div>
+    </footer>
+
+    <script src="js/estado.js"></script>
+    <!-- Aqui va el script propio del modulo (WebSocket, tabla, boton) -->
+</body>
+</html>

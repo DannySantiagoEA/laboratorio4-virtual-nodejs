@@ -1,32 +1,123 @@
 <!DOCTYPE html>
 <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Laboratorio Virtual - Practica No. 4 (Node.js)</title>
-    </head>
-    <body>
-        <h1>Laboratorio Virtual usando Node.js</h1>
-        <p>Universidad del Valle - Interfaces (710044M)</p>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Laboratorio Virtual | Interfaces 710044M</title>
+    <meta name="description" content="Menu de acceso a los modulos de monitoreo y control remoto del laboratorio virtual: microcontrolador, RS232, MySQL y WebSockets.">
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+    <!-- Iconos reutilizables (se dibujan con <use href="#id">) -->
+    <svg class="sprite" aria-hidden="true" focusable="false">
+        <symbol id="i-chip" viewBox="0 0 24 24">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+            <rect x="9.5" y="9.5" width="5" height="5" rx="1"/>
+            <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>
+        </symbol>
+        <symbol id="i-onda" viewBox="0 0 24 24">
+            <path d="M3 12c1.5-6 3-6 4.5 0s3 6 4.5 0 3-6 4.5 0 3 6 4.5 0"/>
+        </symbol>
+        <symbol id="i-pulso" viewBox="0 0 24 24">
+            <path d="M3 16h4V8h5v8h5V8h4"/>
+        </symbol>
+        <symbol id="i-interruptor" viewBox="0 0 24 24">
+            <rect x="2" y="7" width="20" height="10" rx="5"/>
+            <circle cx="16" cy="12" r="2.5" fill="currentColor"/>
+        </symbol>
+        <symbol id="i-flecha-der" viewBox="0 0 24 24">
+            <path d="M9 6l6 6-6 6"/>
+        </symbol>
+    </svg>
 
-        <h2>Canales Analogicos (Dato Vs. Tiempo)</h2>
-        <ul>
-            <li><a href="/ViewChannel0.html">Canal Analogico 0 (ViewChannel0.html)</a></li>
-            <li><a href="/ViewChannel1.html">Canal Analogico 1 (ViewChannel1.html)</a></li>
-            <li><a href="/ViewChannel2.html">Canal Analogico 2 (ViewChannel2.html)</a></li>
-            <li><a href="/ViewChannel3.html">Canal Analogico 3 (ViewChannel3.html)</a></li>
-        </ul>
+    <a class="saltar" href="#contenido">Saltar al contenido</a>
 
-        <h2>Entradas Digitales (Dato Vs. Tiempo)</h2>
-        <ul>
-            <li><a href="/ViewDigital0.html">Entrada Digital 0 (ViewDigital0.html)</a></li>
-            <li><a href="/ViewDigital1.html">Entrada Digital 1 (ViewDigital1.html)</a></li>
-        </ul>
+    <header class="cabecera">
+        <div class="contenedor">
+            <div class="cabecera__fila">
+                <p class="marca">
+                    <span class="marca__icono" aria-hidden="true"><svg class="icono"><use href="#i-chip"/></svg></span>
+                    <span class="cabecera__curso">Interfaces – 710044M · Universidad del Valle</span>
+                </p>
+                <!-- Estado del servidor web (lo actualiza js/estado.js) -->
+                <p class="estado estado--aviso" id="estado-conexion" role="status">
+                    <span class="estado__punto" aria-hidden="true"></span>
+                    <span class="estado__texto">Servidor sin comprobar</span>
+                </p>
+            </div>
+            <h1>Laboratorio Virtual</h1>
+            <p class="cabecera__sub">Monitoreo y control remoto de un microcontrolador mediante Node.js, MySQL y WebSockets.</p>
+        </div>
+    </header>
 
-        <h2>Salidas Digitales (Control Remoto)</h2>
-        <ul>
-            <li><a href="/ToggleDigital0.html">Conmutar Salida Digital 0 (ToggleDigital0.html)</a></li>
-            <li><a href="/ToggleDigital1.html">Conmutar Salida Digital 1 (ToggleDigital1.html)</a></li>
-        </ul>
-    </body>
+    <main id="contenido" class="contenedor">
+        <p class="intro">Elige un módulo. Cada página muestra o controla una señal del microcontrolador a través de la base de datos.</p>
+
+        <div class="grupos">
+
+            <!-- 1. Canales analogicos: ViewChannel0..3 -->
+            <section class="grupo grupo--analogico" aria-labelledby="t-analogicos">
+                <div class="grupo__cab">
+                    <span class="insignia" aria-hidden="true"><svg class="icono"><use href="#i-onda"/></svg></span>
+                    <div>
+                        <h2 id="t-analogicos">Canales analógicos <span class="etiqueta">4 canales</span></h2>
+                        <p class="grupo__desc">Voltaje (0 a 5 V) en función del tiempo.</p>
+                    </div>
+                </div>
+                <nav aria-label="Canales analógicos">
+                    <ul>
+                        <li><a class="enlace" href="ViewChannel0.html"><span class="enlace__icono" aria-hidden="true"><svg class="icono"><use href="#i-onda"/></svg></span><span class="enlace__texto"><span class="enlace__titulo">Canal analógico 0</span><span class="enlace__archivo">ViewChannel0.html</span></span><svg class="icono enlace__flecha" aria-hidden="true"><use href="#i-flecha-der"/></svg></a></li>
+                        <li><a class="enlace" href="ViewChannel1.html"><span class="enlace__icono" aria-hidden="true"><svg class="icono"><use href="#i-onda"/></svg></span><span class="enlace__texto"><span class="enlace__titulo">Canal analógico 1</span><span class="enlace__archivo">ViewChannel1.html</span></span><svg class="icono enlace__flecha" aria-hidden="true"><use href="#i-flecha-der"/></svg></a></li>
+                        <li><a class="enlace" href="ViewChannel2.html"><span class="enlace__icono" aria-hidden="true"><svg class="icono"><use href="#i-onda"/></svg></span><span class="enlace__texto"><span class="enlace__titulo">Canal analógico 2</span><span class="enlace__archivo">ViewChannel2.html</span></span><svg class="icono enlace__flecha" aria-hidden="true"><use href="#i-flecha-der"/></svg></a></li>
+                        <li><a class="enlace" href="ViewChannel3.html"><span class="enlace__icono" aria-hidden="true"><svg class="icono"><use href="#i-onda"/></svg></span><span class="enlace__texto"><span class="enlace__titulo">Canal analógico 3</span><span class="enlace__archivo">ViewChannel3.html</span></span><svg class="icono enlace__flecha" aria-hidden="true"><use href="#i-flecha-der"/></svg></a></li>
+                    </ul>
+                </nav>
+            </section>
+
+            <!-- 2. Entradas digitales: ViewDigital0..1 -->
+            <section class="grupo grupo--entrada" aria-labelledby="t-entradas">
+                <div class="grupo__cab">
+                    <span class="insignia" aria-hidden="true"><svg class="icono"><use href="#i-pulso"/></svg></span>
+                    <div>
+                        <h2 id="t-entradas">Entradas digitales <span class="etiqueta">2 entradas</span></h2>
+                        <p class="grupo__desc">Nivel lógico (0 o 1) en función del tiempo.</p>
+                    </div>
+                </div>
+                <nav aria-label="Entradas digitales">
+                    <ul>
+                        <li><a class="enlace" href="ViewDigital0.html"><span class="enlace__icono" aria-hidden="true"><svg class="icono"><use href="#i-pulso"/></svg></span><span class="enlace__texto"><span class="enlace__titulo">Entrada digital 0</span><span class="enlace__archivo">ViewDigital0.html</span></span><svg class="icono enlace__flecha" aria-hidden="true"><use href="#i-flecha-der"/></svg></a></li>
+                        <li><a class="enlace" href="ViewDigital1.html"><span class="enlace__icono" aria-hidden="true"><svg class="icono"><use href="#i-pulso"/></svg></span><span class="enlace__texto"><span class="enlace__titulo">Entrada digital 1</span><span class="enlace__archivo">ViewDigital1.html</span></span><svg class="icono enlace__flecha" aria-hidden="true"><use href="#i-flecha-der"/></svg></a></li>
+                    </ul>
+                </nav>
+            </section>
+
+            <!-- 3. Salidas digitales: ToggleDigital0..1 -->
+            <section class="grupo grupo--salida" aria-labelledby="t-salidas">
+                <div class="grupo__cab">
+                    <span class="insignia" aria-hidden="true"><svg class="icono"><use href="#i-interruptor"/></svg></span>
+                    <div>
+                        <h2 id="t-salidas">Salidas digitales <span class="etiqueta">2 salidas</span></h2>
+                        <p class="grupo__desc">Cambiar el estado de una salida del microcontrolador.</p>
+                    </div>
+                </div>
+                <nav aria-label="Salidas digitales">
+                    <ul>
+                        <li><a class="enlace" href="ToggleDigital0.html"><span class="enlace__icono" aria-hidden="true"><svg class="icono"><use href="#i-interruptor"/></svg></span><span class="enlace__texto"><span class="enlace__titulo">Salida digital 0</span><span class="enlace__archivo">ToggleDigital0.html</span></span><svg class="icono enlace__flecha" aria-hidden="true"><use href="#i-flecha-der"/></svg></a></li>
+                        <li><a class="enlace" href="ToggleDigital1.html"><span class="enlace__icono" aria-hidden="true"><svg class="icono"><use href="#i-interruptor"/></svg></span><span class="enlace__texto"><span class="enlace__titulo">Salida digital 1</span><span class="enlace__archivo">ToggleDigital1.html</span></span><svg class="icono enlace__flecha" aria-hidden="true"><use href="#i-flecha-der"/></svg></a></li>
+                    </ul>
+                </nav>
+            </section>
+
+        </div>
+    </main>
+
+    <footer class="pie">
+        <div class="contenedor">
+            <p>Práctica de Laboratorio No. 4 · Escuela de Ingeniería Eléctrica y Electrónica · Universidad del Valle</p>
+        </div>
+    </footer>
+
+    <script src="js/estado.js"></script>
+    <script>EstadoConexion.vigilarServidor();</script>
+</body>
 </html>
