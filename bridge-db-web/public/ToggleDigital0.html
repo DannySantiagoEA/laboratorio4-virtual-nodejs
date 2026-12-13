@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!-- ToggleDigital0.html: control de la salida digital 0 (Tarea #18, cliente de la Tarea #35) -->
+<html lang="es">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Salida digital 0 | Laboratorio Virtual</title>
+        <link rel="stylesheet" href="css/estilos.css">
+        <link rel="stylesheet" href="css/salida.css">
+    </head>
+    <body>
+        <!-- Iconos reutilizables (se dibujan con <use href="#id">) -->
+        <svg class="sprite" aria-hidden="true" focusable="false">
+            <symbol id="i-interruptor" viewBox="0 0 24 24">
+                <rect x="2" y="7" width="20" height="10" rx="5"/>
+                <circle cx="16" cy="12" r="2.5" fill="currentColor"/>
+            </symbol>
+            <symbol id="i-flecha-izq" viewBox="0 0 24 24">
+                <path d="M15 6l-6 6 6 6"/>
+            </symbol>
+        </svg>
+
+        <header class="cabecera cabecera--interna">
+            <div class="contenedor barra">
+                <a class="btn-inicio" href="index.html"><svg class="icono" aria-hidden="true"><use href="#i-flecha-izq"/></svg> Volver al inicio</a>
+                <p class="cabecera__curso">Laboratorio Virtual · Interfaces 710044M</p>
+            </div>
+        </header>
+
+        <main class="contenedor modulo" data-salida-control data-canal="0">
+            <div class="modulo__titular modulo__titular--salida">
+                <span class="insignia" aria-hidden="true"><svg class="icono"><use href="#i-interruptor"/></svg></span>
+                <h1>Salida digital 0</h1>
+                <p class="estado estado--error" id="estado-conexion" role="status">
+                    <span class="estado__punto" aria-hidden="true"></span>
+                    <span class="estado__texto">Sin conexión</span>
+                </p>
+            </div>
+
+            <section class="panel" aria-label="Control de la salida digital 0">
+                <div class="control-salida">
+                    <div class="control-salida__indicador indicador-salida indicador-salida--desconocido" id="indicador-salida">
+                        <span class="indicador-salida__led" aria-hidden="true"></span>
+                        <span class="indicador-salida__texto" id="texto-estado">Consultando…</span>
+                    </div>
+
+                    <div class="control-salida__acciones">
+                        <button class="btn" type="button" id="btn-conmutar" disabled>Conmutar salida</button>
+                        <button class="btn btn--apagado btn--compacto" type="button" id="btn-encender" disabled>Encender</button>
+                        <button class="btn btn--apagado btn--compacto" type="button" id="btn-apagar" disabled>Apagar</button>
+                    </div>
+                </div>
+
+                <p class="mensaje-salida" id="mensaje-salida" aria-live="polite">Conectando con el servidor…</p>
+
+                <div class="telemetria-barra">
+                    <div class="telemetria-resumen">
+                        <div class="telemetria-item">
+                            <span class="telemetria-item__etiqueta">Último cambio</span>
+                            <span class="telemetria-item__valor" id="tiempo-cambio">—</span>
+                        </div>
+                        <div class="telemetria-item">
+                            <span class="telemetria-item__etiqueta">Origen</span>
+                            <span class="telemetria-item__valor" id="origen-cambio">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tabla-contenedor">
+                    <table class="tabla-datos">
+                        <caption class="tabla-titulo">Historial de cambios</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Tiempo</th>
+                                <th scope="col">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpo-historial"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <footer class="pie">
+            <div class="contenedor">
+                <p>Práctica de Laboratorio No. 4 · Escuela de Ingeniería Eléctrica y Electrónica · Universidad del Valle</p>
+            </div>
+        </footer>
+
+        <script src="js/estado.js"></script>
+        <script src="js/cliente-salida.js"></script>
+    </body>
+</html>
