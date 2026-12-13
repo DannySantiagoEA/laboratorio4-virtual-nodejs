@@ -9,6 +9,7 @@
         "test:db-insert": "node scripts/test-db-insert.js",
         "test:tx": "node scripts/test-serial-tx.js",
         "test:web-db": "node scripts/test-web-db.js",
+        "test:ws-client": "node scripts/test-ws-cliente.js",
         "bridge:serial": "node bridge-serial-db/index.js",
         "bridge:web": "node bridge-db-web/index.js"
     },

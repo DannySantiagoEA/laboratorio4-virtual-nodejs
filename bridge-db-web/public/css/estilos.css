@@ -1,14 +1,15 @@
 /* ==========================================================================
    Laboratorio Virtual (Practica 4 - Interfaces 710044M, Univalle)
    Hoja de estilos compartida por index.html y las 8 paginas de los modulos.
-   Tareas #24 y #25 (HU-05).
+   Tareas #24 y #25 (HU-05) + Tarea #31 (HU-06).
 
    Tema oscuro violeta: fondo casi negro, acentos violeta/magenta, brillos
    suaves y tarjetas con borde morado.
 
    Sin fuentes ni librerias externas: el laboratorio debe verse igual sin
-   internet. Organizada en: variables, base, cabecera, iconos, menu,
-   plantilla de modulos (boton de retorno, estado, panel, tabla, boton) y pie.
+   internet. Organizada en: variables, base, iconos, cabecera, estado, menu,
+   plantilla de modulos (boton de retorno, estado, panel, tabla, boton), pie,
+   movimiento reducido y telemetria en vivo.
    ========================================================================== */
 
 /* ---------- 1. Variables ---------- */
@@ -294,8 +295,12 @@ button:focus-visible {
 }
 
 @keyframes pulso {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.3;
+    }
 }
 
 /* ---------- 6. Menu principal (index.html) ---------- */
@@ -330,9 +335,15 @@ button:focus-visible {
     box-shadow: 0 18px 40px -26px rgb(var(--acento-rgb) / 0.6);
 }
 
-.grupo--analogico { --acento-rgb: var(--analogico-rgb); }
-.grupo--entrada { --acento-rgb: var(--entrada-rgb); }
-.grupo--salida { --acento-rgb: var(--salida-rgb); }
+.grupo--analogico {
+    --acento-rgb: var(--analogico-rgb);
+}
+.grupo--entrada {
+    --acento-rgb: var(--entrada-rgb);
+}
+.grupo--salida {
+    --acento-rgb: var(--salida-rgb);
+}
 
 .grupo__cab {
     display: flex;
@@ -489,8 +500,12 @@ button:focus-visible {
     gap: 0.75rem 1rem;
 }
 
-.modulo__titular--entrada { --acento-rgb: var(--entrada-rgb); }
-.modulo__titular--salida { --acento-rgb: var(--salida-rgb); }
+.modulo__titular--entrada {
+    --acento-rgb: var(--entrada-rgb);
+}
+.modulo__titular--salida {
+    --acento-rgb: var(--salida-rgb);
+}
 
 .modulo h1 {
     font-size: clamp(1.5rem, 4.5vw, 2rem);
@@ -621,5 +636,95 @@ button:focus-visible {
     *::after {
         animation: none !important;
         transition: none !important;
+    }
+}
+
+/* ---------- 10. Telemetria en vivo (HU-06 / Tarea #31) ---------- */
+.telemetria-barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--borde);
+}
+
+.telemetria-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+}
+
+.telemetria-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.telemetria-item__etiqueta {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--texto-suave);
+}
+
+.telemetria-item__valor {
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--texto);
+}
+
+.telemetria-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.btn--compacto {
+    min-height: 2.25rem;
+    padding: 0.3rem 0.95rem;
+    font-size: 0.85rem;
+}
+
+.badge-digital {
+    display: inline-block;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.badge-digital--alto {
+    background: rgb(52 211 153 / 0.16);
+    color: var(--ok);
+    border: 1px solid rgb(52 211 153 / 0.45);
+}
+
+.badge-digital--bajo {
+    background: rgb(255 255 255 / 0.06);
+    color: var(--texto-suave);
+    border: 1px solid var(--borde);
+}
+
+.tabla-datos tr.fila-vacia td {
+    text-align: center;
+    padding: 1.5rem 1rem;
+    color: var(--texto-suave);
+    white-space: normal;
+}
+
+.tabla-datos tr.fila-nueva {
+    animation: destello-fila 0.85s ease-out;
+}
+
+@keyframes destello-fila {
+    0% {
+        background: rgb(168 85 247 / 0.28);
+    }
+    100% {
+        background: transparent;
     }
 }
