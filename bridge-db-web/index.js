@@ -1,12 +1,7 @@
 /**
  * Puente 2: Node.js Database / Web Bridge (MySQL <-> WebSockets + HTTP)
  * - HU-01 (Tarea #3): verificacion de la conexion MySQL.
- * - HU-04 (Tarea #26): servidor HTTP con index.html como ruta por defecto (/).
- *
- * El servidor HTTP queda exportado para montar sobre el mismo puerto el
- * WebSocketServer de 'ws' (MySQL -> paginas):
- *     const {WebSocketServer} = require('ws');
- *     const wss = new WebSocketServer({server: servidor});
+ * - HU-05 (Tarea #26): servidor HTTP con index.html como ruta por defecto (/).
  */
 
 const path = require('path');
@@ -40,8 +35,10 @@ async function iniciarPuenteWeb() {
 
     servidor.on('error', async (error) => {
         if (error.code === 'EADDRINUSE') {
-            console.error(`[BRIDGE-WEB] El puerto ${WEB_PORT} ya esta en uso. Cambia WEB_PORT en .env ` +
-                    'o cierra el otro programa.');
+            console.error(
+                    `[BRIDGE-WEB] El puerto ${WEB_PORT} ya esta en uso. Cambia WEB_PORT en .env ` +
+                    'o cierra el otro programa.'
+                    );
         } else {
             console.error('[BRIDGE-WEB] Error del servidor HTTP:', error.message);
         }
@@ -50,7 +47,9 @@ async function iniciarPuenteWeb() {
     });
 
     servidor.listen(WEB_PORT, () => {
-        console.log(`[BRIDGE-WEB] Servidor web activo: http://localhost:${WEB_PORT}/  (sirve ${CARPETA_PUBLICA})`);
+        console.log(
+                `[BRIDGE-WEB] Servidor web activo: http://localhost:${WEB_PORT}/  (sirve ${CARPETA_PUBLICA})`
+                );
     });
 }
 

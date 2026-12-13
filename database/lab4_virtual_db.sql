@@ -81,20 +81,3 @@ DELIMITER ;
 
 -- Las dos salidas existen desde el inicio, apagadas
 INSERT IGNORE INTO salidas_digitales (canal, estado) VALUES (0, 0), (1, 0);
-
--- ---------------------------------------------------------------------
--- Consultas de referencia (no se ejecutan; son para los puentes y paginas)
--- ---------------------------------------------------------------------
--- Guardar una trama (puente serial, Tarea #8):
---   INSERT INTO canales_analogicos (canal, valor, cuenta_adc, tiempo)
---   VALUES (0, ?, ?, ?), (1, ?, ?, ?), (2, ?, ?, ?), (3, ?, ?, ?);
---   INSERT INTO canales_digitales (canal, valor, tiempo) VALUES (0, ?, ?), (1, ?, ?);
---
--- Ultimos 50 datos del canal analogico 2 (ViewChannel2.html):
---   SELECT valor, tiempo FROM canales_analogicos WHERE canal = 2 ORDER BY id DESC LIMIT 50;
---
--- Cambiar de estado la salida 0 (ToggleDigital0.html):
---   UPDATE salidas_digitales SET estado = 1 - estado WHERE canal = 0;
---
--- Estado actual de las salidas (puente serial, Tareas #13 y #15):
---   SELECT canal, estado FROM salidas_digitales WHERE canal IN (0, 1) ORDER BY canal;

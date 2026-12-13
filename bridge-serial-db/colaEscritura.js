@@ -1,259 +1,141 @@
 /**
- * Gestor asincrono del enlace RS232 sobre COM2 con la libreria serialport.
- * Tarea #7 (HU-02): apertura segura (9600 bps, 8-N-1), lectura orientada a eventos,
- * integracion con FrameParser y liberacion limpia del puerto.
- * Tarea #9 (HU-02): reconexion automatica con espera exponencial si el puerto
- * no se puede abrir o se cierra inesperadamente (Proteus detenido, puente
- * COM1 <-> COM2 apagado), y proteccion del proceso ante errores del parser.
+ * Cola asincrona en memoria para amortiguar caidas temporales de MySQL (Tarea #9).
+ *   - Nunca bloquea la recepcion serial RS232 ni lanza excepciones no capturadas.
+ *   - Si MySQL cae con un error transitorio, retiene las tramas en memoria (con tope
+ *     de capacidad para evitar fugas de RAM) y reintenta con espera exponencial.
+ *   - Si ocurre un error no recuperable (ej. trama invalida), descarta esa trama y sigue.
  */
 
 const {EventEmitter} = require('events');
-const {SerialPort} = require('serialport');
-const {FrameParser} = require('./frameParser');
+const {esErrorTransitorio, esperar} = require('../config/reintentos');
 
-class SerialManager extends EventEmitter {
+class ColaEscritura extends EventEmitter {
     /**
-     * @param {Object} [options]
-     * @param {string} [options.path='COM2'] Nombre del puerto serial (ej. COM2).
-     * @param {number} [options.baudRate=9600] Velocidad en baudios.
-     * @param {number} [options.adcBits=8] Resolucion ADC del microcontrolador (8 o 10).
-     * @param {number} [options.frameAnalogChannels=8] Canales ADC incluidos en la trama entrante.
-     * @param {number} [options.vRef=5.0] Voltaje de referencia del ADC.
-     * @param {boolean} [options.reconectar=true] Reabrir el puerto automaticamente si se pierde (Tarea #9).
-     * @param {number} [options.esperaReconexionMs=2000] Primera espera antes de reintentar la apertura.
-     * @param {number} [options.esperaReconexionMaxMs=15000] Espera maxima entre reintentos.
+     * @param {Object} opciones
+     * @param {(item: any) => Promise<void>} opciones.escribir Funcion asincrona de persistencia.
+     * @param {number} [opciones.capacidadMaxima=500] Tope de tramas en memoria si MySQL cae.
+     * @param {number} [opciones.esperaInicialMs=500] Espera inicial tras caida de DB.
+     * @param {number} [opciones.esperaMaximaMs=5000] Espera maxima entre reintentos de reconexion.
      */
-    constructor(options = {}) {
+    constructor( {
+    escribir,
+            capacidadMaxima = 500,
+            esperaInicialMs = 500,
+            esperaMaximaMs = 5000
+    }) {
         super();
 
-        this.portPath = (options.path || process.env.SERIAL_PORT || 'COM2').trim();
-        this.baudRate = Number(options.baudRate || process.env.SERIAL_BAUDRATE) || 9600;
-        this.dataBits = 8;
-        this.stopBits = 1;
-        this.parity = 'none';
+        if (typeof escribir !== 'function') {
+            throw new TypeError('ColaEscritura requiere una funcion "escribir".');
+        }
 
-        this.parser = new FrameParser({
-            adcBits: options.adcBits || process.env.SERIAL_ADC_BITS || 8,
-            frameAnalogChannels:
-                    options.frameAnalogChannels || process.env.SERIAL_FRAME_ANALOG_CHANNELS || 8,
-            vRef: options.vRef || process.env.SERIAL_VREF || 5.0
-        });
+        this.escribir = escribir;
+        this.capacidadMaxima = Math.max(1, Number(capacidadMaxima) || 500);
+        this.esperaInicialMs = Math.max(50, Number(esperaInicialMs) || 500);
+        this.esperaMaximaMs = Math.max(this.esperaInicialMs, Number(esperaMaximaMs) || 5000);
 
-        this.port = null;
+        this.pendientes = [];
+        this.procesando = false;
+        this.deteniendo = false;
+        this.enCaida = false;
+        this.esperaActualMs = this.esperaInicialMs;
+        this.promesaProceso = null;
 
-        // Tarea #9: estado de la reconexion automatica
-        this.reconectar = options.reconectar !== false;
-        this.esperaReconexionInicialMs = Number(options.esperaReconexionMs) || 2000;
-        this.esperaReconexionMaxMs = Number(options.esperaReconexionMaxMs) || 15000;
-        this.esperaReconexionMs = this.esperaReconexionInicialMs;
-        this.temporizadorReconexion = null;
-        this.cierreManual = false;
-
-        // Reenviar eventos del parser hacia quien consuma SerialManager
-        this.parser.on('frame', (trama) => this.emit('frame', trama));
-        this.parser.on('invalidFrame', (detalle) => this.emit('invalidFrame', detalle));
+        this.stats = {
+            encolados: 0,
+            escritos: 0,
+            descartadosPorCapacidad: 0,
+            descartadosPorError: 0
+        };
     }
 
     /**
-     * Lista los puertos COM disponibles actualmente en el sistema operativo.
+     * Encola una trama para escritura asincrona en MySQL.
      */
-    async listarPuertos() {
-        return SerialPort.list();
+    encolar(item) {
+        if (this.deteniendo) {
+            return false;
+        }
+
+        if (this.pendientes.length >= this.capacidadMaxima) {
+            this.pendientes.shift(); // Descartar la trama mas antigua para conservar datos frescos
+            this.stats.descartadosPorCapacidad += 1;
+        }
+
+        this.pendientes.push(item);
+        this.stats.encolados += 1;
+
+        if (!this.procesando) {
+            this.promesaProceso = this._procesarBucle();
+        }
+        return true;
     }
 
-    /**
-     * Tarea #9: intenta abrir el puerto y, si no se puede, sigue intentando
-     * en segundo plano sin detener el proceso. Usar este metodo en lugar de
-     * conectar() cuando el puente debe sobrevivir a que COM2 no exista aun.
-     */
-    async iniciar() {
-        this.cierreManual = false;
+    async _procesarBucle() {
+        this.procesando = true;
         try {
-            await this.conectar();
-        } catch (error) {
-            this.emit('error', error);
-            this._programarReconexion();
-        }
-    }
+            while (this.pendientes.length > 0) {
+                const item = this.pendientes[0];
+                try {
+                    await this.escribir(item);
+                    this.pendientes.shift();
+                    this.stats.escritos += 1;
 
-    /**
-     * Verifica que el puerto exista y lo abre de manera asincrona en modo 8-N-1.
-     */
-    async conectar() {
-        if (this.estaConectado()) {
-            return;
-        }
-
-        const puertos = await this.listarPuertos();
-        const encontrado = puertos.some(
-                (p) => p.path.toUpperCase() === this.portPath.toUpperCase()
-        );
-
-        if (!encontrado) {
-            const disponibles =
-                    puertos.length > 0 ? puertos.map((p) => p.path).join(', ') : 'ninguno';
-            throw new Error(
-                    `El puerto "${this.portPath}" no esta disponible en el sistema (detectados: ${disponibles}). ` +
-                    'Verifica que el puente COM1 <-> COM2 este activo en HHD Free Virtual Serial Ports.'
-                    );
-        }
-
-        this.parser.reset();
-
-        const puerto = new SerialPort({
-            path: this.portPath,
-            baudRate: this.baudRate,
-            dataBits: this.dataBits,
-            stopBits: this.stopBits,
-            parity: this.parity,
-            autoOpen: false
-        });
-
-        // Registrar eventos antes de invocar open()
-        puerto.on('data', (chunk) => {
-            try {
-                this.parser.push(chunk);
-            } catch (error) {
-                // Tarea #9: un byte raro nunca debe tumbar el proceso; se limpia el buffer y se sigue
-                this.parser.reset();
-                this.emit('error', new Error(`Error procesando datos seriales: ${error.message}`));
-            }
-        });
-
-        puerto.on('error', (err) => {
-            // Emitir error controlado para que no tumbe el proceso Node.js si hay listener
-            this.emit('error', err);
-        });
-
-        puerto.on('close', () => {
-            if (this.port === puerto) {
-                this.port = null;
-            }
-            this.emit('close', {path: this.portPath});
-            if (!this.cierreManual) {
-                this._programarReconexion(); // Tarea #9: el puerto se perdio sin que lo pidieramos
-            }
-        });
-
-        await new Promise((resolve, reject) => {
-            puerto.open((err) => {
-                if (err) {
-                    return reject(
-                            new Error(
-                                    `No se pudo abrir ${this.portPath}: ${err.message}. ` +
-                                    'Verifica que otro programa no este ocupando el puerto.'
-                                    )
-                            );
-                }
-
-                // Limpiar cualquier residuo en el buffer del SO al iniciar la sesion
-                puerto.flush(() => resolve());
-            });
-        });
-
-        this.port = puerto;
-        this.esperaReconexionMs = this.esperaReconexionInicialMs;
-
-        this.emit('open', {
-            path: this.portPath,
-            baudRate: this.baudRate,
-            frameLength: this.parser.frameLength,
-            adcBits: this.parser.adcBits
-        });
-    }
-
-    /**
-     * Tarea #9: programa un nuevo intento de apertura con espera exponencial
-     * (2 s, 4 s, 8 s... hasta esperaReconexionMaxMs).
-     */
-    _programarReconexion() {
-        if (!this.reconectar || this.cierreManual || this.temporizadorReconexion) {
-            return;
-        }
-        const esperaMs = this.esperaReconexionMs;
-        this.emit('reconnecting', {path: this.portPath, esperaMs});
-
-        this.temporizadorReconexion = setTimeout(async () => {
-            this.temporizadorReconexion = null;
-            if (this.cierreManual) {
-                return;
-            }
-            try {
-                await this.conectar();
-            } catch (error) {
-                this.esperaReconexionMs = Math.min(this.esperaReconexionMaxMs, esperaMs * 2);
-                this.emit('error', error);
-                this._programarReconexion();
-            }
-        }, esperaMs);
-    }
-
-    /**
-     * Transmite un Buffer de bytes por el puerto abierto (preparado para HU-03).
-     *
-     * @param {Buffer|Array<number>} bytes
-     * @returns {Promise<void>}
-     */
-    async enviarBytes(bytes) {
-        if (!this.estaConectado()) {
-            throw new Error(`El puerto ${this.portPath} no esta abierto para transmision.`);
-        }
-
-        const payload = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
-
-        await new Promise((resolve, reject) => {
-            this.port.write(payload, (writeErr) => {
-                if (writeErr) {
-                    return reject(writeErr);
-                }
-                this.port.drain((drainErr) => {
-                    if (drainErr) {
-                        return reject(drainErr);
+                    if (this.enCaida) {
+                        this.enCaida = false;
+                        this.esperaActualMs = this.esperaInicialMs;
+                        this.emit('recuperada', {pendientes: this.pendientes.length});
                     }
-                    resolve();
-                });
-            });
-        });
+
+                    this.emit('escrito', {item, totalEscritos: this.stats.escritos});
+                } catch (error) {
+                    if (esErrorTransitorio(error)) {
+                        if (!this.enCaida) {
+                            this.enCaida = true;
+                            this.emit('caida', error);
+                        }
+                        if (this.deteniendo) {
+                            break;
+                        }
+                        await esperar(this.esperaActualMs);
+                        this.esperaActualMs = Math.min(this.esperaMaximaMs, this.esperaActualMs * 2);
+                    } else {
+                        // Error no recuperable (ej. datos invalidos o restriccion CHECK): descartar y continuar
+                        this.pendientes.shift();
+                        this.stats.descartadosPorError += 1;
+                        this.emit('descartado', {item, error});
+                    }
+                }
+            }
+        } finally {
+            this.procesando = false;
+            this.promesaProceso = null;
+        }
     }
 
     /**
-     * Cierra y libera el puerto serial de forma segura (sin reconexion).
+     * Impide encolar nuevas tramas y espera hasta `timeoutMs` para vaciar las pendientes.
+     *
+     * @param {number} [timeoutMs=3000]
+     * @returns {Promise<number>} Cantidad de tramas que quedaron sin guardar
      */
-    async desconectar() {
-        this.cierreManual = true;
-        clearTimeout(this.temporizadorReconexion);
-        this.temporizadorReconexion = null;
-
-        if (!this.port) {
-            return;
+    async vaciarYDetener(timeoutMs = 3000) {
+        this.deteniendo = true;
+        if (this.promesaProceso) {
+            await Promise.race([this.promesaProceso, esperar(timeoutMs)]);
         }
-
-        const puertoACerrar = this.port;
-        this.port = null;
-
-        if (!puertoACerrar.isOpen) {
-            return;
-        }
-
-        await new Promise((resolve) => {
-            puertoACerrar.close((err) => {
-                if (err) {
-                    console.error(`[SERIAL] Aviso al cerrar ${this.portPath}:`, err.message);
-                }
-                resolve();
-            });
-        });
+        return this.pendientes.length;
     }
 
-    estaConectado() {
-        return Boolean(this.port && this.port.isOpen);
-    }
-
-    getEstadisticasParser() {
-        return this.parser.getStats();
+    getEstadisticas() {
+        return {
+            ...this.stats,
+            pendientes: this.pendientes.length,
+            enCaida: this.enCaida
+        };
     }
 }
 
 module.exports = {
-    SerialManager
+    ColaEscritura
 };
