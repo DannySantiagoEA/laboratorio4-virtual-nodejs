@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<!-- ViewChannel0.html: Dato vs. Tiempo de canal analógico 2 (Tarea #18, cliente de la Tarea #31) -->
+<html lang="es">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Canal analógico 2 | Laboratorio Virtual</title>
+        <link rel="stylesheet" href="css/estilos.css">
+    </head>
+    <body>
+        <!-- Iconos reutilizables (se dibujan con <use href="#id">) -->
+        <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-onda" viewBox="0 0 24 24">
+        <path d="M3 12c1.5-6 3-6 4.5 0s3 6 4.5 0 3-6 4.5 0 3 6 4.5 0"/>
+    </symbol>
+    <symbol id="i-pulso" viewBox="0 0 24 24">
+        <path d="M3 16h4V8h5v8h5V8h4"/>
+    </symbol>
+    <symbol id="i-interruptor" viewBox="0 0 24 24">
+        <rect x="2" y="7" width="20" height="10" rx="5"/>
+        <circle cx="16" cy="12" r="2.5" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-flecha-izq" viewBox="0 0 24 24">
+        <path d="M15 6l-6 6 6 6"/>
+    </symbol>
+    </svg>
+
+    <header class="cabecera cabecera--interna">
+        <div class="contenedor barra">
+            <a class="btn-inicio" href="index.html"><svg class="icono" aria-hidden="true"><use href="#i-flecha-izq"/></svg> Volver al inicio</a>
+            <p class="cabecera__curso">Laboratorio Virtual · Interfaces 710044M</p>
+        </div>
+    </header>
+
+    <main class="contenedor modulo" data-canal-monitor data-tipo="analogico" data-canal="2" data-limite="50" data-max-filas="100">
+        <div class="modulo__titular">
+            <span class="insignia" aria-hidden="true"><svg class="icono"><use href="#i-onda"/></svg></span>
+            <h1>Canal analógico 2</h1>
+            <p class="estado estado--error" id="estado-conexion" role="status">
+                <span class="estado__punto" aria-hidden="true"></span>
+                <span class="estado__texto">Sin conexión</span>
+            </p>
+        </div>
+
+        <section class="panel" aria-label="Lecturas Dato vs. Tiempo en vivo">
+            <div class="telemetria-barra">
+                <div class="telemetria-resumen">
+                    <div class="telemetria-item">
+                        <span class="telemetria-item__etiqueta">Último dato</span>
+                        <span class="telemetria-item__valor" id="valor-actual">—</span>
+                    </div>
+                    <div class="telemetria-item">
+                        <span class="telemetria-item__etiqueta">Última muestra</span>
+                        <span class="telemetria-item__valor" id="tiempo-actual">—</span>
+                    </div>
+                    <div class="telemetria-item">
+                        <span class="telemetria-item__etiqueta">Filas visibles</span>
+                        <span class="telemetria-item__valor" id="contador-muestras">0</span>
+                    </div>
+                </div>
+                <div class="telemetria-acciones">
+                    <button class="btn btn--apagado btn--compacto" type="button" id="btn-pausar">Pausar</button>
+                    <button class="btn btn--apagado btn--compacto" type="button" id="btn-limpiar">Limpiar vista</button>
+                </div>
+            </div>
+
+            <div class="tabla-contenedor">
+                <table class="tabla-datos">
+                    <thead>
+                        <tr>
+                            <th scope="col">Tiempo</th>
+                            <th scope="col">Dato</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cuerpo-tabla"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer class="pie">
+        <div class="contenedor">
+            <p>Práctica de Laboratorio No. 4 · Escuela de Ingeniería Eléctrica y Electrónica · Universidad del Valle</p>
+        </div>
+    </footer>
+
+    <script src="js/estado.js"></script>
+    <script src="js/cliente-canal.js"></script>
+</body>
+</html>

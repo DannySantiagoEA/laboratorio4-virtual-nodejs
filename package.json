@@ -11,7 +11,8 @@
         "test:web-db": "node scripts/test-web-db.js",
         "test:ws-client": "node scripts/test-ws-cliente.js",
         "bridge:serial": "node bridge-serial-db/index.js",
-        "bridge:web": "node bridge-db-web/index.js"
+        "bridge:web": "node bridge-db-web/index.js",
+        "test:ws-server": "node scripts/test-ws-servidor.js"
     },
     "keywords": [
         "nodejs",
