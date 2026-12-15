@@ -4,6 +4,8 @@
  * - HU-02 (Tarea #9): Reconexion automatica exponencial y proteccion ante errores del parser.
  * - HU-03 (Tarea #14): Cola secuencial TX no bloqueante, comando [0xAA, 0x01, MASK, 0x55]
  *                      y compatibilidad con controladores virtuales Windows (HHD).
+ * - HU-01 (Tarea #4): Keepalive de lectura (SERIAL_KEEPALIVE_MS) para que el driver de HHD
+ *                      entregue las tramas de forma continua y no en lotes.
  */
 
 const {EventEmitter} = require('events');
@@ -34,6 +36,13 @@ class SerialManager extends EventEmitter {
         });
 
         this.port = null;
+
+        // Tarea #4: cada cuantos ms consultar las lineas de modem para despertar la lectura
+        // (options.keepaliveMs o SERIAL_KEEPALIVE_MS; 20 por defecto; 0 = desactivado).
+        const keepalive = options.keepaliveMs !== undefined ? options.keepaliveMs : process.env.SERIAL_KEEPALIVE_MS;
+        this.keepaliveMs = keepalive === undefined || keepalive === '' ? 20 : Math.max(0, Number(keepalive) || 0);
+        this.keepaliveTimer = null;
+        this.keepalivePuerto = null;
 
         // Tarea #9: estado de reconexion automatica
         this.reconectar = options.reconectar !== false;
@@ -127,6 +136,7 @@ class SerialManager extends EventEmitter {
             if (this.port === puerto) {
                 this.port = null;
             }
+            this._detenerKeepalive(puerto);
             this.emit('close', {path: this.portPath});
             if (!this.cierreManual) {
                 this._programarReconexion();
@@ -149,6 +159,7 @@ class SerialManager extends EventEmitter {
 
         this.port = puerto;
         this.esperaReconexionMs = this.esperaReconexionInicialMs;
+        this._iniciarKeepalive(puerto);
 
         this.emit('open', {
             path: this.portPath,
@@ -290,6 +301,7 @@ class SerialManager extends EventEmitter {
             return;
         }
 
+        this._detenerKeepalive();
         const puertoACerrar = this.port;
         this.port = null;
         this.ultimoEstadoSalidas = null;
@@ -306,6 +318,40 @@ class SerialManager extends EventEmitter {
                 resolve();
             });
         });
+    }
+
+    /**
+     * Con el driver de HHD Free Virtual Serial Ports se observo (Tarea #4) que la lectura pendiente
+     * de Node en Windows no se completa cuando llegan datos: las tramas llegan en lotes de varios
+     * segundos, todas con el mismo timestamp. Consultar las lineas de modem (GetCommModemStatus)
+     * cada pocos ms "despierta" la lectura y los datos llegan continuos (medido: sin sondeo en lotes,
+     * con sondeo de 20 ms continuo, mediana de 93 ms para Ts = 100 ms).
+     * Es inofensivo con puertos reales. Se desactiva con SERIAL_KEEPALIVE_MS=0.
+     * Se arranca en cada (re)conexion y se detiene al cerrar ese puerto.
+     */
+    _iniciarKeepalive(puerto) {
+        this._detenerKeepalive();
+        if (!this.keepaliveMs) {
+            return;
+        }
+        this.keepalivePuerto = puerto;
+        this.keepaliveTimer = setInterval(() => {
+            if (puerto.isOpen) {
+                puerto.get(() => {});
+            }
+        }, this.keepaliveMs);
+        this.keepaliveTimer.unref();
+    }
+
+    _detenerKeepalive(puerto) {
+        if (puerto && this.keepalivePuerto !== puerto) {
+            return;
+        }
+        if (this.keepaliveTimer) {
+            clearInterval(this.keepaliveTimer);
+            this.keepaliveTimer = null;
+        }
+        this.keepalivePuerto = null;
     }
 
     estaConectado() {
