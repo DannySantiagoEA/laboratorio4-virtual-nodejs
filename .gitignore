@@ -170,3 +170,13 @@ nbproject/
 Last\ Loaded\ *.pdsprj
 .vscode/
 Thumbs.db
+
+# Credenciales locales de la base de datos (nunca se suben)
+db_config.txt
+
+# Proteus: copias de seguridad automaticas (no se suben)
+Project Backups/
+
+# Compilacion de Arduino: solo se sube el .hex
+simulacion-proteus/codigo_arduino/build/*/*
+!simulacion-proteus/codigo_arduino/build/*/*.ino.hex
