@@ -35,7 +35,7 @@ ATmega328P (Proteus) → COMPIM (COM1) ⇄ puente virtual ⇄ COM2 → Node.js (
 ## 3. Cómo validar
 
 1. Activar el par COM1 ↔ COM2 en HHD Free Virtual Serial Ports.
-2. Abrir `Lab2Interfaces.pdsprj` en Proteus. Doble clic en el ATmega328P → en *Program File* elegir
+2. Abrir `Lab4Interfaces.pdsprj` en Proteus. Doble clic en el ATmega328P → en *Program File* elegir
    `codigo_arduino/build/arduino.avr.uno/codigo_arduino.ino.hex` (de esta misma carpeta) → OK.
    El proyecto guarda la ruta del PC donde se creó, así que en otro PC hay que elegirla de nuevo;
    si Proteus muestra `Invalid opcode 0xFFFF at PC=0x0002`, no encontró el `.hex`. Luego pulsar **Play**.
